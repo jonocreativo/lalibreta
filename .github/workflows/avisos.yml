@@ -1,4 +1,5 @@
-# Aviso diario al celular: corre cada hora y solo envía en la hora elegida en el panel (America/Santiago).
+# Aviso diario al celular: corre dos veces por hora (entre las 6 y las 23 de Chile) y solo envía en la hora elegida en el panel.
+# GitHub a veces se salta corridas programadas: si pasa, el aviso sale en la hora siguiente, y una marca del día evita enviarlo dos veces.
 name: Aviso diario
 on:
   workflow_dispatch:
@@ -12,7 +13,7 @@ on:
         type: boolean
         default: false
   schedule:
-    - cron: '11 * * * *'
+    - cron: '7,37 0-3,9-23 * * *'
 concurrency:
   group: avisos
   cancel-in-progress: false
@@ -33,6 +34,16 @@ jobs:
           token_format: access_token
           workload_identity_provider: projects/183868435530/locations/global/workloadIdentityPools/github/providers/github
           service_account: github-publicar@la-libreta-d5996.iam.gserviceaccount.com
+      - name: Día del aviso
+        id: dia
+        run: echo "clave=aviso-$(TZ=America/Santiago date -d '-70 min' +%F)" >> "$GITHUB_OUTPUT"
+      - name: ¿Ya salió hoy?
+        id: marca
+        if: ${{ !inputs.revisar && !inputs.probar }}
+        uses: actions/cache/restore@v4
+        with:
+          path: marca
+          key: ${{ steps.dia.outputs.clave }}
       - name: Revisar estado
         if: inputs.revisar
         env:
@@ -43,4 +54,11 @@ jobs:
         env:
           TOKEN: ${{ steps.auth.outputs.access_token }}
           PROBAR: ${{ inputs.probar && '1' || '0' }}
+          YA_ENVIADO: ${{ steps.marca.outputs.cache-hit == 'true' && '1' || '0' }}
         run: node tools/avisos/enviar.mjs
+      - name: Marcar el día como enviado
+        if: ${{ !inputs.revisar && !inputs.probar && hashFiles('marca/enviado') != '' }}
+        uses: actions/cache/save@v4
+        with:
+          path: marca
+          key: ${{ steps.dia.outputs.clave }}

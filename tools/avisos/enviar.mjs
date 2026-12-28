@@ -1,5 +1,5 @@
 // Envía el aviso diario a los celulares registrados en el panel (Firestore: ajustes/avisos).
-// Lo corre GitHub Actions cada hora; solo envía en la hora elegida en el panel.
+// Lo corre GitHub Actions dos veces por hora; solo envía en la hora elegida en el panel (o la siguiente si GitHub se saltó la corrida).
 // PROBAR=1 envía ahora sin mirar la hora. MOSTRAR=1 solo muestra el aviso, sin enviar.
 import { elegirAviso, partesSantiago } from './elegir.mjs';
 
@@ -32,7 +32,10 @@ if (!mostrar) {
 const { hora } = partesSantiago();
 if (!probar && !mostrar) {
   if (!ajustes.activo) { console.log('Avisos apagados.'); process.exit(0); }
-  if (hora !== ajustes.hora) { console.log(`Son las ${hora}; el aviso va a las ${ajustes.hora}.`); process.exit(0); }
+  // GitHub a veces se salta corridas programadas: se envía en la hora elegida o, si no alcanzó, en la siguiente.
+  // El workflow evita el doble envío con una marca del día (YA_ENVIADO=1).
+  if (process.env.YA_ENVIADO === '1') { console.log('El aviso de hoy ya salió.'); process.exit(0); }
+  if (hora !== ajustes.hora && hora !== (ajustes.hora + 1) % 24) { console.log(`Son las ${hora}; el aviso va a las ${ajustes.hora}.`); process.exit(0); }
 }
 
 // Textos publicados
@@ -71,3 +74,4 @@ for (const token of ajustes.tokens) {
   else console.log(`Un celular no recibió el aviso: HTTP ${r.status} ${r.datos?.error?.status || ''}`);
 }
 console.log(`Enviado a ${enviados} de ${ajustes.tokens.length} celulares.`);
+if (enviados > 0 && !probar) { const fs = await import('node:fs'); fs.mkdirSync('marca', { recursive: true }); fs.writeFileSync('marca/enviado', new Date().toISOString()); }
