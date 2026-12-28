@@ -1,0 +1,36 @@
+# Aviso diario al celular: corre cada hora y solo envía en la hora elegida en el panel (America/Santiago).
+name: Aviso diario
+on:
+  workflow_dispatch:
+    inputs:
+      probar:
+        description: 'Enviar ahora, sin mirar la hora'
+        type: boolean
+        default: false
+  schedule:
+    - cron: '2 * * * *'
+concurrency:
+  group: avisos
+  cancel-in-progress: false
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  enviar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/avisos
+      - uses: google-github-actions/auth@v2
+        id: auth
+        with:
+          token_format: access_token
+          workload_identity_provider: projects/183868435530/locations/global/workloadIdentityPools/github/providers/github
+          service_account: github-publicar@la-libreta-d5996.iam.gserviceaccount.com
+      - name: Enviar aviso
+        env:
+          TOKEN: ${{ steps.auth.outputs.access_token }}
+          PROBAR: ${{ inputs.probar && '1' || '0' }}
+        run: node tools/avisos/enviar.mjs

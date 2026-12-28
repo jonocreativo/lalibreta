@@ -43,9 +43,14 @@ stub = r"""
       update: function(c){ var x = DOCS.find(function(d){ return d.id === id; }); if (x) Object.assign(x, c); return Promise.resolve(); },
       delete: function(){ DOCS = DOCS.filter(function(d){ return d.id !== id; }); return Promise.resolve(); } }; },
     add: function(c){ var id = 'nuevo-' + Date.now(); DOCS.push(Object.assign({ id: id }, c)); return Promise.resolve({ id: id }); } };
+  var AJ = {};
+  var ajustes = { doc: function(){ return {
+    get: function(){ return Promise.resolve({ exists: Object.keys(AJ).length > 0, data: function(){ return AJ; } }); },
+    set: function(c){ Object.assign(AJ, c); return Promise.resolve(); } }; } };
   window.firebase = { apps: [1],
     auth: function(){ return { onAuthStateChanged: function(cb){ cb(logueado ? {uid:'x'} : null); }, signInWithEmailAndPassword: function(){ return Promise.reject({code:'x'}); }, signOut: function(){} }; },
-    firestore: Object.assign(function(){ return { collection: function(){ return col; } }; }, { Timestamp: Ts }) };
+    firestore: Object.assign(function(){ return { collection: function(n){ return n === 'ajustes' ? ajustes : col; } }; },
+      { Timestamp: Ts, FieldValue: { arrayUnion: function(v){ return [v]; }, serverTimestamp: function(){ return null; } } }) };
   window.__DOCS = DOCS;
 })();
 </script>
