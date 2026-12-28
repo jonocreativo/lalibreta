@@ -37,6 +37,12 @@ jobs:
           git add public/logo.png public/firma.png
           git commit -m "Logo y firma rescatados de la web publicada"
           git push
+      - name: Marcar la versión del panel
+        run: |
+          V="$(TZ=America/Santiago date +%d%m-%H%M)-${GITHUB_SHA::5}"
+          sed -i "s/__VERSION__/$V/g" public/admin/index.html
+          printf '{"v":"%s"}\n' "$V" > public/admin/version.json
+          echo "Versión $V"
       - uses: google-github-actions/auth@v2
         id: auth
         with:

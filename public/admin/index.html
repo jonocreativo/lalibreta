@@ -291,6 +291,7 @@
       color: var(--tinta);
       box-shadow: var(--sombra);
     }
+    .menu-version { padding: 6px 12px 2px; font-size: 11px; color: var(--tenue); opacity: 0.7; font-variant-numeric: tabular-nums; }
     .menu-item {
       display: flex; align-items: center; gap: 12px;
       width: 100%;
@@ -525,6 +526,7 @@
       <a class="menu-item" href="/" target="_blank" rel="noopener"><svg class="icono"><use href="#i-libro"/></svg>Ver la libreta</a>
       <button class="menu-item" id="btn-avisos"><svg class="icono"><use href="#i-campana"/></svg>Aviso diario</button>
       <button class="menu-item" id="btn-salir"><svg class="icono"><use href="#i-salir"/></svg>Cerrar sesión</button>
+      <div class="menu-version">versión __VERSION__</div>
     </div>
     <main class="lista" id="lista" aria-live="polite"></main>
     <button class="escribir" id="btn-escribir" aria-label="Escribir">
@@ -1272,9 +1274,10 @@
       // El primer toque fuera del texto solo trae de vuelta los botones: no publica ni abre nada por accidente.
       var tragarClic = false;
       document.addEventListener('pointerdown', function (e) {
-        if (!document.body.classList.contains('silencio') || texto.contains(e.target)) return;
+        if (!document.body.classList.contains('silencio')) return;
+        if (!(e.target.closest && e.target.closest('.editor-barra, .herramientas'))) return;
         document.body.classList.remove('silencio');
-        if (e.target.closest && e.target.closest('.editor-barra, .herramientas')) tragarClic = true;
+        tragarClic = true;
       }, true);
       document.addEventListener('click', function (e) {
         if (!tragarClic) return;
@@ -1414,6 +1417,19 @@
       }).catch(function (e) { console.error(e); aviso('No se pudo guardar la hora'); });
     }
 
+    // ── Versión: si hay una nueva publicada, la app se recarga sola (sin perder nada) ──
+    var VERSION = '__VERSION__';
+    function revisarVersion() {
+      if (VERSION.indexOf('__') === 0 || document.visibilityState !== 'visible') return;
+      fetch('/admin/version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
+        if (!d || !d.v || d.v === VERSION) return;
+        var escribiendo = !vistas.editor.hidden && (temporizador || guardando || (actual && leerLocal(actual.id)));
+        if (escribiendo) return;
+        location.reload();
+      }).catch(function () {});
+    }
+    document.addEventListener('visibilitychange', revisarVersion);
+
     function iniciar() {
       if (typeof firebase === 'undefined' || !firebase.apps || firebase.apps.length === 0) {
         setTimeout(iniciar, 80);
@@ -1423,6 +1439,7 @@
       db = firebase.firestore();
       conectar();
       registrarSW();
+      revisarVersion();
       auth.onAuthStateChanged(function (u) {
         if (u) { mostrar('libreta'); cargarLista(); }
         else { mostrar('entrar'); }
