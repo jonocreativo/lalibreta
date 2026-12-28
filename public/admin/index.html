@@ -1290,7 +1290,7 @@
 
     function registrarSW() {
       if (!('serviceWorker' in navigator)) return Promise.resolve(null);
-      return navigator.serviceWorker.register('/admin/sw.js', { scope: '/admin' }).catch(function (e) { console.error(e); return null; });
+      return navigator.serviceWorker.register('/admin/sw.js').catch(function (e) { console.error(e); return null; });
     }
 
     function cargarScript(src) {
@@ -1348,11 +1348,13 @@
       $('avisos-estado').textContent = 'Activando…';
       Notification.requestPermission().then(function (permiso) {
         if (permiso !== 'granted') { pintarAvisos(); throw null; }
-        return Promise.all([registrarSW(), cargarScript('/__/firebase/12.15.0/firebase-messaging-compat.js')]);
+        return Promise.all([
+          navigator.serviceWorker.register('/admin/sw.js'),
+          cargarScript('/__/firebase/12.15.0/firebase-messaging-compat.js'),
+        ]);
       }).then(function (r) {
-        return navigator.serviceWorker.ready.then(function (reg) {
-          return firebase.messaging().getToken({ vapidKey: VAPID, serviceWorkerRegistration: reg });
-        });
+        var reg = r[0];
+        return firebase.messaging().getToken({ vapidKey: VAPID, serviceWorkerRegistration: reg });
       }).then(function (token) {
         var hora = Number($('avisos-hora').value || 21);
         return refAvisos().set({
@@ -1367,7 +1369,19 @@
           aviso('Listo. Te llega cada día a las ' + String(hora).padStart(2, '0') + ':00');
         });
       }).catch(function (e) {
-        if (e) { console.error(e); aviso('No se pudo activar el aviso'); }
+        if (e) {
+          console.error(e);
+          var codigo = String((e && (e.code || e.name)) || 'error');
+          aviso('No se pudo activar el aviso (' + codigo + ')');
+          refAvisos().set({ error: {
+            codigo: codigo,
+            mensaje: String((e && e.message) || e).slice(0, 500),
+            permiso: Notification.permission,
+            sw: !!(navigator.serviceWorker && navigator.serviceWorker.controller),
+            navegador: navigator.userAgent.slice(0, 200),
+            cuando: firebase.firestore.FieldValue.serverTimestamp(),
+          } }, { merge: true }).catch(function () {});
+        }
         pintarAvisos();
       });
     }
