@@ -417,34 +417,57 @@
     /* ── Bautizo: el título se elige al final ─────────── */
     .bautizo {
       position: fixed; inset: 0; z-index: 40;
-      display: grid; place-items: center;
+      display: flex; flex-direction: column;
       background: var(--suelo);
-      padding: calc(24px + env(safe-area-inset-top, 0px)) 24px calc(24px + var(--seguro-abajo));
-      animation: aparecer var(--lento) both;
+      overflow: hidden;
+      padding: calc(12px + env(safe-area-inset-top, 0px)) 28px calc(20px + var(--seguro-abajo));
+      animation: aparecer 600ms ease both;
     }
     .bautizo[hidden] { display: none; }
     @keyframes aparecer { from { opacity: 0; } }
-    .bautizo canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-    .bautizo-cerrar { position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); left: 12px; }
-    .bautizo-cuerpo { position: relative; width: 100%; max-width: 520px; display: grid; gap: 22px; }
-    .bautizo h2 {
-      margin: 0; font-family: var(--titulo); font-weight: 400; font-size: 28px; line-height: 1.2; color: var(--tinta);
+    .tinta { position: absolute; inset: 0; pointer-events: none; }
+    .mancha {
+      position: absolute; width: 85vmax; height: 85vmax; border-radius: 50%;
+      background: radial-gradient(circle at center, var(--acento) 0%, transparent 62%);
+      filter: blur(30px);
+      opacity: 0.22;
+      will-change: transform;
     }
+    .mancha.m1 { left: -35vmax; top: -30vmax; animation: derivar1 19s ease-in-out infinite alternate; }
+    .mancha.m2 { right: -40vmax; bottom: -35vmax; opacity: 0.16; animation: derivar2 26s ease-in-out infinite alternate; }
+    .mancha.m3 {
+      left: 10vw; top: 35vh; width: 55vmax; height: 55vmax; opacity: 0.10;
+      background: radial-gradient(circle at center, var(--tinta) 0%, transparent 60%);
+      animation: derivar3 33s ease-in-out infinite alternate;
+    }
+    @keyframes derivar1 { to { transform: translate(28vw, 22vh) scale(1.15); } }
+    @keyframes derivar2 { to { transform: translate(-30vw, -26vh) scale(0.9); } }
+    @keyframes derivar3 { to { transform: translate(-18vw, -20vh) scale(1.25); } }
+    @media (prefers-color-scheme: dark) { .mancha { opacity: 0.30; } .mancha.m2 { opacity: 0.22; } .mancha.m3 { opacity: 0.06; } }
+    /* Con "reducir movimiento": la tinta no se desplaza, solo respira muy lento */
+    @media (prefers-reduced-motion: reduce) {
+      .bautizo .mancha { animation: respirar 9s ease-in-out infinite alternate !important; }
+    }
+    @keyframes respirar { from { opacity: 0.12; } to { opacity: 0.28; } }
+
+    .bautizo-cerrar { position: relative; align-self: flex-start; margin-left: -10px; }
+    .bautizo-centro { position: relative; flex: 1; display: flex; flex-direction: column; justify-content: center; max-width: 560px; width: 100%; margin: 0 auto; }
     .bautizo-campo {
-      width: 100%; border: 0; border-bottom: 1px solid var(--linea); background: transparent;
-      padding: 8px 0; font-family: var(--titulo); font-size: 30px; line-height: 1.2; color: var(--tinta);
+      width: 100%; border: 0; background: transparent; padding: 6px 0;
+      font-family: var(--titulo); font-size: 34px; line-height: 1.2; color: var(--tinta);
       outline: none; caret-color: var(--acento); border-radius: 0;
     }
-    .bautizo-campo::placeholder { color: var(--tenue); }
-    .bautizo-campo:focus { border-bottom-color: var(--acento); }
-    .sugerencias { display: flex; flex-wrap: wrap; gap: 8px; }
+    .bautizo-campo::placeholder { color: var(--tenue); opacity: 0.8; }
+    .sugerencias { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 2px; }
     .sugerencia {
-      border: 1px solid var(--linea); background: color-mix(in srgb, var(--suelo) 70%, transparent);
-      border-radius: 999px; padding: 9px 14px;
-      font-family: var(--texto); font-size: 17px; color: var(--tinta); text-align: left;
+      border: 0; background: none; padding: 6px 0;
+      font-size: 13px; letter-spacing: 0.01em; color: var(--tenue); text-align: left;
+      transition: color var(--rapido);
     }
-    .sugerencia[aria-pressed="true"] { border-color: var(--acento); background: var(--acento-suave); }
-    .bautizo .boton { height: 52px; width: 100%; }
+    .sugerencia::before { content: "— "; opacity: 0.6; }
+    .sugerencia:active, .sugerencia[aria-pressed="true"] { color: var(--acento); }
+    .bautizo-pie { position: relative; max-width: 560px; width: 100%; margin: 0 auto; }
+    .bautizo .boton { height: 54px; width: 100%; }
 
     /* ── Hojas inferiores (dialog) ──────────────────── */
     dialog.panel {
@@ -594,13 +617,14 @@
   </div>
 
   <!-- Bautizo: el título al final -->
-  <div class="bautizo" id="bautizo" role="dialog" aria-modal="true" aria-labelledby="bautizo-titulo" hidden>
-    <canvas id="bautizo-fondo" aria-hidden="true"></canvas>
+  <div class="bautizo" id="bautizo" role="dialog" aria-modal="true" aria-label="Título del texto" hidden>
+    <div class="tinta" aria-hidden="true"><span class="mancha m1"></span><span class="mancha m2"></span><span class="mancha m3"></span></div>
     <button class="boton-icono bautizo-cerrar" id="bautizo-cerrar" aria-label="Volver al texto"><svg class="icono"><use href="#i-atras"/></svg></button>
-    <div class="bautizo-cuerpo">
-      <h2 id="bautizo-titulo">¿Cómo se llama?</h2>
-      <input class="bautizo-campo" id="bautizo-campo" type="text" placeholder="Escribe un título" autocomplete="off" spellcheck="true" enterkeyhint="done">
-      <div class="sugerencias" id="sugerencias"></div>
+    <div class="bautizo-centro">
+      <input class="bautizo-campo" id="bautizo-campo" type="text" placeholder="Escribe un título" aria-label="Título" autocomplete="off" spellcheck="true" enterkeyhint="done">
+      <ul class="sugerencias" id="sugerencias" aria-label="Sugerencias"></ul>
+    </div>
+    <div class="bautizo-pie">
       <button class="boton" id="bautizo-listo">Publicar</button>
     </div>
   </div>
@@ -1141,65 +1165,30 @@
       return salida.slice(0, 3);
     }
 
-    var fondoAnim = null;
-    function pintarFondo() {
-      var c = $('bautizo-fondo');
-      var ctx = c.getContext && c.getContext('2d');
-      if (!ctx) return;
-      var dpr = Math.min(window.devicePixelRatio || 1, 2);
-      var w = c.clientWidth, h = c.clientHeight;
-      c.width = w * dpr; c.height = h * dpr; ctx.scale(dpr, dpr);
-      var est = getComputedStyle(document.body);
-      var acento = est.getPropertyValue('--acento').trim() || '#2f48c9';
-      var tinta = est.getPropertyValue('--tinta').trim() || '#17181c';
-      var manchas = [
-        { x: 0.25, y: 0.3, r: 0.55, c: acento, a: 0.10, vx: 0.00011, vy: 0.00007, f: 0 },
-        { x: 0.75, y: 0.65, r: 0.6, c: tinta, a: 0.05, vx: -0.00008, vy: 0.0001, f: 2 },
-        { x: 0.6, y: 0.2, r: 0.4, c: acento, a: 0.07, vx: 0.00006, vy: -0.00009, f: 4 },
-      ];
-      var quieto = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      function cuadro(t) {
-        ctx.clearRect(0, 0, w, h);
-        manchas.forEach(function (m) {
-          var x = (m.x + Math.sin(t * m.vx * 6 + m.f) * 0.12) * w;
-          var y = (m.y + Math.cos(t * m.vy * 6 + m.f) * 0.10) * h;
-          var r = m.r * Math.max(w, h) * (1 + Math.sin(t * 0.0002 + m.f) * 0.06);
-          var g = ctx.createRadialGradient(x, y, 0, x, y, r);
-          ctx.globalAlpha = m.a;
-          g.addColorStop(0, m.c); g.addColorStop(1, 'transparent');
-          ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-        });
-        ctx.globalAlpha = 1;
-        if (!quieto && !$('bautizo').hidden) fondoAnim = requestAnimationFrame(cuadro);
-      }
-      cancelAnimationFrame(fondoAnim);
-      cuadro(performance.now());
-    }
-
     function abrirBautizo() {
       var plano = (texto.innerText || texto.textContent || '').trim();
       var cont = $('sugerencias');
       cont.innerHTML = '';
       var campo = $('bautizo-campo');
       campo.value = '';
-      sugerirTitulos(plano).forEach(function (t) {
+      sugerirTitulos(plano).slice(0, 2).forEach(function (t) {
+        var li = document.createElement('li');
         var b = document.createElement('button');
         b.type = 'button'; b.className = 'sugerencia'; b.textContent = t; b.setAttribute('aria-pressed', 'false');
         b.addEventListener('click', function () {
           campo.value = t;
           cont.querySelectorAll('.sugerencia').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
         });
-        cont.appendChild(b);
+        li.appendChild(b);
+        cont.appendChild(li);
       });
       $('bautizo-listo').textContent = $('btn-principal').textContent;
       $('bautizo').hidden = false;
       document.body.classList.remove('silencio');
-      requestAnimationFrame(pintarFondo);
     }
 
     function cerrarBautizo() {
       $('bautizo').hidden = true;
-      cancelAnimationFrame(fondoAnim);
     }
 
     function confirmarBautizo() {
@@ -1283,7 +1272,8 @@
         b.firstChild.textContent = o.nombre;
         b.lastChild.textContent = o.fecha ? fechaCorta(o.fecha) + ', ' + hora(o.fecha) : '';
         b.addEventListener('click', function () { elegir(o.fecha); abrirCuando(); });
-        cont.appendChild(b);
+        li.appendChild(b);
+        cont.appendChild(li);
       });
       // Elegir día y hora exactos
       var otra = document.createElement('label');
@@ -1339,7 +1329,8 @@
         b.innerHTML = '<svg class="icono"><use href="#' + it.icono + '"/></svg><span></span>';
         b.lastChild.textContent = it.nombre;
         b.addEventListener('click', function () { $('panel-mas').close(); it.fn(); });
-        cont.appendChild(b);
+        li.appendChild(b);
+        cont.appendChild(li);
       });
       $('panel-mas').showModal();
     }
