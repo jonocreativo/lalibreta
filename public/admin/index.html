@@ -726,7 +726,6 @@
     var actual = null;        // texto abierto en el editor
     var cuandoElegido = null; // Date futura o null (= ahora / la fecha que ya tiene)
     var temporizador = null;
-    var silencioTimer = null;
     var guardando = false;
 
     var $ = function (id) { return document.getElementById(id); };
@@ -1187,10 +1186,9 @@
     }
 
     // ── Silencio mientras escribes ────────────────────
+    // Se queda en silencio hasta que tocas algo fuera del texto.
     function silencio() {
       document.body.classList.add('silencio');
-      clearTimeout(silencioTimer);
-      silencioTimer = setTimeout(function () { document.body.classList.remove('silencio'); }, 1600);
     }
 
     // La barra de formato sube con el teclado del teléfono
@@ -1271,10 +1269,19 @@
           alEscribir();
         });
       });
+      // El primer toque fuera del texto solo trae de vuelta los botones: no publica ni abre nada por accidente.
+      var tragarClic = false;
       document.addEventListener('pointerdown', function (e) {
-        if (!texto.contains(e.target)) document.body.classList.remove('silencio');
-      });
-      window.addEventListener('scroll', function () { document.body.classList.remove('silencio'); }, { passive: true });
+        if (!document.body.classList.contains('silencio') || texto.contains(e.target)) return;
+        document.body.classList.remove('silencio');
+        if (e.target.closest && e.target.closest('.editor-barra, .herramientas')) tragarClic = true;
+      }, true);
+      document.addEventListener('click', function (e) {
+        if (!tragarClic) return;
+        tragarClic = false;
+        e.preventDefault();
+        e.stopPropagation();
+      }, true);
       if (window.visualViewport) {
         window.visualViewport.addEventListener('resize', seguirTeclado);
         window.visualViewport.addEventListener('scroll', seguirTeclado);
