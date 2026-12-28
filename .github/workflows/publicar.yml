@@ -1,0 +1,55 @@
+# Publica lalibreta.cl (Firebase Hosting) y las reglas de Firestore con cada cambio en main.
+# Sin llaves: GitHub se identifica ante Google con Workload Identity Federation (ver tools/configurar-gcp.sh).
+name: Publicar
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+concurrency:
+  group: publicar
+  cancel-in-progress: false
+permissions:
+  contents: write
+  id-token: write
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Solo la primera vez: trae el logo y la firma exactos desde la web publicada y los guarda en el repo
+      - name: Rescatar imágenes de la web publicada
+        run: |
+          set -e
+          falta=0
+          for f in logo.png firma.png; do [ -f "public/$f" ] || falta=1; done
+          if [ "$falta" = 0 ]; then echo "Imágenes ya están en el repo."; exit 0; fi
+          curl -fsSL https://lalibreta.cl/logo.png -o public/logo.png
+          curl -fsSL https://lalibreta.cl/firma.png -o public/firma.png
+          echo "6e295859e5e06ae954c6550c42b9694392e3840d738b639cb544163c1609c93b  public/logo.png" > /tmp/sumas
+          echo "fa7815b0dac825d727e418c5c6be8d0350a978c5a556a31f82b384fcad181378  public/firma.png" >> /tmp/sumas
+          sha256sum -c /tmp/sumas
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/logo.png public/firma.png
+          git commit -m "Logo y firma rescatados de la web publicada"
+          git push
+      - uses: google-github-actions/auth@v2
+        id: auth
+        with:
+          token_format: access_token
+          workload_identity_provider: projects/183868435530/locations/global/workloadIdentityPools/github/providers/github
+          service_account: github-publicar@la-libreta-d5996.iam.gserviceaccount.com
+      # El plan gratuito tiene un límite de espacio: se borran las versiones antiguas antes de subir la nueva
+      - name: Liberar espacio del hosting
+        continue-on-error: true
+        env:
+          TOKEN: ${{ steps.auth.outputs.access_token }}
+          SITIO: la-libreta-d5996
+          GUARDAR: '10'
+        run: node .github/scripts/liberar-hosting.mjs
+      - name: Subir a Firebase (web y reglas)
+        run: npx --yes firebase-tools@latest deploy --only hosting,firestore:rules --project la-libreta-d5996 --non-interactive
