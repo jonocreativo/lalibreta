@@ -1288,6 +1288,19 @@
     var VAPID = 'BLsvjA6ED_PDoiqjft_V73BWHPsfwiK9sZJS6kwI53SXQYZnmEFZ3fF4ksegerPJIdaSRun5ZSUqAtr_Yp3NfYg';
     var ajustesAvisos = null;
 
+    // Los avisos necesitan la configuración completa de la app web de Firebase
+    function appAvisos() {
+      var ya = firebase.apps.filter(function (a) { return a.name === 'avisos'; })[0];
+      if (ya) return ya;
+      var base = firebase.app().options || {};
+      return firebase.initializeApp(Object.assign({}, base, {
+        apiKey: base.apiKey || 'AIzaSyApoBHUDzSObVmYfE5WbA1rAuJ4WW-GClg',
+        projectId: 'la-libreta-d5996',
+        messagingSenderId: '183868435530',
+        appId: '1:183868435530:web:f2fbb60c3e8dd90cc4cab3',
+      }), 'avisos');
+    }
+
     function registrarSW() {
       if (!('serviceWorker' in navigator)) return Promise.resolve(null);
       return navigator.serviceWorker.register('/admin/sw.js').catch(function (e) { console.error(e); return null; });
@@ -1354,7 +1367,7 @@
         ]);
       }).then(function (r) {
         var reg = r[0];
-        return firebase.messaging().getToken({ vapidKey: VAPID, serviceWorkerRegistration: reg });
+        return appAvisos().messaging().getToken({ vapidKey: VAPID, serviceWorkerRegistration: reg });
       }).then(function (token) {
         var hora = Number($('avisos-hora').value || 21);
         return refAvisos().set({
