@@ -798,14 +798,19 @@
     }
 
     // Una frase tuya: cada día, una línea de lo que ya publicaste.
+    // Se dejan fuera los textos y las líneas más pesadas: la frase está para dar ganas de escribir.
+    var TEXTO_PESADO = /muert|morir|muer[oae]\b|mor[ií]a|suicid|matar|cuchill|yugular|sangr|tumba|desnuc|aniquil|apaga mi|se termine|no sea\b|borrarlo|ahog|tiro en la|fondo del mar|caer hasta/i;
+    var LINEA_PESADA = /muert|morir|muer[oae]|mor[ií]a|suicid|matar|\bmata\b|cuchill|yugular|sangr|tumba|desnuc|ahog|aniquil|borra|apaga mi|se termine|se acab|odio|basura|mierda|putrefac|maldit|demon|infaust|\bvil\b|no sea\b|cansad[oa] de m|nada soy|herida|dolor|hundi|ca[ií]da|caer|fatal|hielo|vac[ií]o|llant|llor|miedo|culpa|vergüenza|crisis|colapso|rindo|ansied|lástima|veneno|quem|tiro|cabeza|terror|miseria|puta/i;
+
     function fraseDelDia() {
       var candidatas = [];
       textos.forEach(function (t) {
         if (estadoDe(t) !== 'publicado') return;
         var plano = String(t.contenido || '').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ');
+        if (TEXTO_PESADO.test(plano)) return;
         (plano.match(/[^.!?…\n]+[.!?…]+/g) || []).forEach(function (o) {
           o = o.trim();
-          if (o.length >= 40 && o.length <= 170) candidatas.push({ texto: o, de: t });
+          if (o.length >= 40 && o.length <= 170 && !LINEA_PESADA.test(o)) candidatas.push({ texto: o, de: t });
         });
       });
       if (!candidatas.length) return null;
