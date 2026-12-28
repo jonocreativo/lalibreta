@@ -362,6 +362,7 @@
       font-family: var(--titulo);
       font-size: 32px;
       line-height: 1.15;
+      min-height: 1.15em;
       overflow: hidden;
       caret-color: var(--acento);
     }
@@ -916,6 +917,7 @@
         estado(actual.id ? (esPublicado() ? 'Publicado' : 'Guardado') : '', '');
       }
       mostrar('editor');
+      requestAnimationFrame(ajustarTitulo);
       if (!actual.id) setTimeout(function () { titulo.focus(); }, 60);
     }
 
@@ -966,7 +968,8 @@
 
     function ajustarTitulo() {
       titulo.style.height = 'auto';
-      titulo.style.height = titulo.scrollHeight + 'px';
+      // Si la vista todavía está oculta, el alto sería 0: se deja que el CSS decida.
+      if (titulo.scrollHeight > 0) titulo.style.height = titulo.scrollHeight + 'px';
     }
 
     function leerLocal(id) {
