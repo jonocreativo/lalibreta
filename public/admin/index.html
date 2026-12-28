@@ -414,6 +414,38 @@
     }
     body.silencio .herramientas { transform: translateX(-50%) translateY(6px); }
 
+    /* ── Bautizo: el título se elige al final ─────────── */
+    .bautizo {
+      position: fixed; inset: 0; z-index: 40;
+      display: grid; place-items: center;
+      background: var(--suelo);
+      padding: calc(24px + env(safe-area-inset-top, 0px)) 24px calc(24px + var(--seguro-abajo));
+      animation: aparecer var(--lento) both;
+    }
+    .bautizo[hidden] { display: none; }
+    @keyframes aparecer { from { opacity: 0; } }
+    .bautizo canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    .bautizo-cerrar { position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); left: 12px; }
+    .bautizo-cuerpo { position: relative; width: 100%; max-width: 520px; display: grid; gap: 22px; }
+    .bautizo h2 {
+      margin: 0; font-family: var(--titulo); font-weight: 400; font-size: 28px; line-height: 1.2; color: var(--tinta);
+    }
+    .bautizo-campo {
+      width: 100%; border: 0; border-bottom: 1px solid var(--linea); background: transparent;
+      padding: 8px 0; font-family: var(--titulo); font-size: 30px; line-height: 1.2; color: var(--tinta);
+      outline: none; caret-color: var(--acento); border-radius: 0;
+    }
+    .bautizo-campo::placeholder { color: var(--tenue); }
+    .bautizo-campo:focus { border-bottom-color: var(--acento); }
+    .sugerencias { display: flex; flex-wrap: wrap; gap: 8px; }
+    .sugerencia {
+      border: 1px solid var(--linea); background: color-mix(in srgb, var(--suelo) 70%, transparent);
+      border-radius: 999px; padding: 9px 14px;
+      font-family: var(--texto); font-size: 17px; color: var(--tinta); text-align: left;
+    }
+    .sugerencia[aria-pressed="true"] { border-color: var(--acento); background: var(--acento-suave); }
+    .bautizo .boton { height: 52px; width: 100%; }
+
     /* ── Hojas inferiores (dialog) ──────────────────── */
     dialog.panel {
       margin: auto auto 0;
@@ -558,6 +590,18 @@
       <span class="separador" aria-hidden="true"></span>
       <button class="boton-icono" id="btn-cuando" aria-label="Cuándo se publica"><svg class="icono"><use href="#i-reloj"/></svg></button>
       <button class="boton-icono" id="btn-mas" aria-label="Más opciones"><svg class="icono"><use href="#i-mas"/></svg></button>
+    </div>
+  </div>
+
+  <!-- Bautizo: el título al final -->
+  <div class="bautizo" id="bautizo" role="dialog" aria-modal="true" aria-labelledby="bautizo-titulo" hidden>
+    <canvas id="bautizo-fondo" aria-hidden="true"></canvas>
+    <button class="boton-icono bautizo-cerrar" id="bautizo-cerrar" aria-label="Volver al texto"><svg class="icono"><use href="#i-atras"/></svg></button>
+    <div class="bautizo-cuerpo">
+      <h2 id="bautizo-titulo">¿Cómo se llama?</h2>
+      <input class="bautizo-campo" id="bautizo-campo" type="text" placeholder="Escribe un título" autocomplete="off" spellcheck="true" enterkeyhint="done">
+      <div class="sugerencias" id="sugerencias"></div>
+      <button class="boton" id="bautizo-listo">Publicar</button>
     </div>
   </div>
 
@@ -1039,8 +1083,139 @@
       }).finally(function () { guardando = false; });
     }
 
-    function accionPrincipal() {
+    // ── Bautizo ────────────────────────────────────────
+    function sugerirTitulos(plano) {
+      var VACIAS = ('a al algo algun alguna algunas alguno algunos ante antes aqui asi aun aunque bajo bien cada casi como con contra cual cuando de del desde donde dos el ella ellas ellos en entre era eran eres es esa esas ese eso esos esta estaba estan estar estas este esto estos fue fueron ha habia han hasta hay he la las le les lo los mas me mi mis mucho muy nada ni no nos nunca o otra otro para pero poco por porque que quien se sea ser si sin sobre solo son su sus tal tambien tan tanto te ti tiene todo todos tu tus un una uno unos y ya yo vez veces cosa cosas mismo misma hacia luego entonces sido estoy esto aquel aquella aquello cuyo dentro fuera tras mientras sino donde cuanto cual cuales siempre tengo tiene tienes hace haber había fui soy era sólo más aún así qué cómo cuándo dónde quién tú él mí sí ultimo ultima primero primera propio propia mejor peor cualquier ningun ninguna').split(' ');
+      var vacia = {}; VACIAS.forEach(function (w) { vacia[w.normalize('NFD').replace(/[\u0300-\u036f]/g, '')] = 1; });
+      var norm = function (w) { return w.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); };
+      var verbal = /(ar|er|ir|ando|iendo|mente|aba|aban|ian|aste|aron|arme|erme|irme|arte|erte|irte|ado|ados|ido|idos)$/;
+      var recortar = function (t) {
+        var w = t.trim().split(/\s+/);
+        while (w.length > 1 && vacia[norm(w[w.length - 1]).replace(/[^a-z]/g, '')]) w.pop();
+        return w.join(' ');
+      };
+      var cap = function (s) { s = s.trim().replace(/^[«"“'(¿¡–—-]+|[»"”')\s.,;:!?…–—-]+$/g, ''); return s.charAt(0).toUpperCase() + s.slice(1); };
+      var texto = plano.replace(/\s+/g, ' ').trim();
+      var oraciones = (texto.match(/[^.!?…]+[.!?…]*/g) || []).map(function (o) { return o.trim(); }).filter(Boolean);
+      var salida = [];
+      var agregar = function (t) {
+        t = cap(recortar(cap(t)));
+        if (!t || t.length < 3 || t.length > 42) return;
+        if (t.split(' ').length < 2 && texto.split(' ').length > 3) return;
+        if (salida.some(function (x) { return norm(x) === norm(t) || norm(x).indexOf(norm(t)) >= 0 || norm(t).indexOf(norm(x)) >= 0; })) return;
+        salida.push(t);
+      };
+      // 1. Número + palabra ("12 silencios")
+      var mNum = texto.match(/\b(\d{1,4}|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|doce|cien|mil)\s+([a-záéíóúñü]{4,})/i);
+      if (mNum) agregar(mNum[1] + ' ' + mNum[2]);
+      // 2. Imagen que se repite: palabra con contenido más frecuente, con su artículo
+      var palabras = texto.match(/[A-Za-zÁÉÍÓÚÑÜáéíóúñü]+/g) || [];
+      var cuenta = {};
+      palabras.forEach(function (w) { var n = norm(w); if (n.length >= 5 && !vacia[n] && !verbal.test(n)) cuenta[n] = (cuenta[n] || 0) + 1; });
+      var orden = Object.keys(cuenta).sort(function (a, b) { return cuenta[b] - cuenta[a] || b.length - a.length; });
+      var frase = null;
+      for (var i = 0; i < orden.length && !frase; i++) {
+        var re = new RegExp('\\b(el|la|los|las|mis|tus|esa|ese|aquel|aquella)\\s+(' + orden[i] + ')\\b', 'i');
+        var m = texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '') .match(re);
+        if (m) {
+          // recuperar con tildes desde el texto original
+          var ini = m.index; var orig = texto.substr(ini, m[0].length);
+          if (texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').length === texto.length) frase = orig; else frase = m[0];
+        }
+      }
+      if (frase && frase.split(' ').length <= 4) agregar(frase);
+      // Si no, una imagen concreta del final ("Los durmientes")
+      var ultimas = oraciones.slice(-3).join(' ');
+      var mFin = ultimas.match(/\b(los|las|el|la)\s+([a-záéíóúñü]{6,})\b/ig);
+      if (mFin) mFin.reverse().some(function (x) { var n = norm(x.split(' ')[1]); if (!vacia[n]) { agregar(x); return salida.length >= 3; } });
+      // 3. La oración corta más fuerte (3 a 7 palabras)
+      oraciones.map(function (o) { return o.replace(/[.!?…]+$/, ''); })
+        .filter(function (o) { var n = o.split(' ').length; return n >= 2 && n <= 7; })
+        .sort(function (a, b) { return a.length - b.length; })
+        .slice(0, 2).forEach(agregar);
+      // 4. El comienzo, hasta la primera pausa
+      if (salida.length < 3 && oraciones[0]) {
+        var c = oraciones[0].split(/[,;:]/)[0].split(' ');
+        agregar(c.slice(0, Math.min(c.length, 5)).join(' '));
+      }
+      return salida.slice(0, 3);
+    }
+
+    var fondoAnim = null;
+    function pintarFondo() {
+      var c = $('bautizo-fondo');
+      var ctx = c.getContext && c.getContext('2d');
+      if (!ctx) return;
+      var dpr = Math.min(window.devicePixelRatio || 1, 2);
+      var w = c.clientWidth, h = c.clientHeight;
+      c.width = w * dpr; c.height = h * dpr; ctx.scale(dpr, dpr);
+      var est = getComputedStyle(document.body);
+      var acento = est.getPropertyValue('--acento').trim() || '#2f48c9';
+      var tinta = est.getPropertyValue('--tinta').trim() || '#17181c';
+      var manchas = [
+        { x: 0.25, y: 0.3, r: 0.55, c: acento, a: 0.10, vx: 0.00011, vy: 0.00007, f: 0 },
+        { x: 0.75, y: 0.65, r: 0.6, c: tinta, a: 0.05, vx: -0.00008, vy: 0.0001, f: 2 },
+        { x: 0.6, y: 0.2, r: 0.4, c: acento, a: 0.07, vx: 0.00006, vy: -0.00009, f: 4 },
+      ];
+      var quieto = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      function cuadro(t) {
+        ctx.clearRect(0, 0, w, h);
+        manchas.forEach(function (m) {
+          var x = (m.x + Math.sin(t * m.vx * 6 + m.f) * 0.12) * w;
+          var y = (m.y + Math.cos(t * m.vy * 6 + m.f) * 0.10) * h;
+          var r = m.r * Math.max(w, h) * (1 + Math.sin(t * 0.0002 + m.f) * 0.06);
+          var g = ctx.createRadialGradient(x, y, 0, x, y, r);
+          ctx.globalAlpha = m.a;
+          g.addColorStop(0, m.c); g.addColorStop(1, 'transparent');
+          ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+        });
+        ctx.globalAlpha = 1;
+        if (!quieto && !$('bautizo').hidden) fondoAnim = requestAnimationFrame(cuadro);
+      }
+      cancelAnimationFrame(fondoAnim);
+      cuadro(performance.now());
+    }
+
+    function abrirBautizo() {
+      var plano = (texto.innerText || texto.textContent || '').trim();
+      var cont = $('sugerencias');
+      cont.innerHTML = '';
+      var campo = $('bautizo-campo');
+      campo.value = '';
+      sugerirTitulos(plano).forEach(function (t) {
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'sugerencia'; b.textContent = t; b.setAttribute('aria-pressed', 'false');
+        b.addEventListener('click', function () {
+          campo.value = t;
+          cont.querySelectorAll('.sugerencia').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+        });
+        cont.appendChild(b);
+      });
+      $('bautizo-listo').textContent = $('btn-principal').textContent;
+      $('bautizo').hidden = false;
+      document.body.classList.remove('silencio');
+      requestAnimationFrame(pintarFondo);
+    }
+
+    function cerrarBautizo() {
+      $('bautizo').hidden = true;
+      cancelAnimationFrame(fondoAnim);
+    }
+
+    function confirmarBautizo() {
+      var t = $('bautizo-campo').value.trim();
+      titulo.value = t || 'Sin título';
+      ajustarTitulo();
+      cerrarBautizo();
+      accionPrincipal(true);
+    }
+
+    function accionPrincipal(desdeBautizo) {
       clearTimeout(temporizador);
+      if (desdeBautizo !== true && !esPublicado() && !titulo.value.trim() && serializar(texto)) {
+        abrirBautizo();
+        return;
+      }
       var datos = datosBase();
       if (datos.titulo === '(Borrador sin título)' && !datos.contenido) {
         aviso('La hoja está en blanco');
@@ -1240,7 +1415,13 @@
       });
       $('btn-escribir').addEventListener('click', function () { abrir(null); });
       $('btn-volver').addEventListener('click', volver);
-      $('btn-principal').addEventListener('click', accionPrincipal);
+      $('btn-principal').addEventListener('click', function () { accionPrincipal(); });
+      $('bautizo-listo').addEventListener('click', confirmarBautizo);
+      $('bautizo-cerrar').addEventListener('click', cerrarBautizo);
+      $('bautizo-campo').addEventListener('input', function () {
+        $('sugerencias').querySelectorAll('.sugerencia').forEach(function (x) { x.setAttribute('aria-pressed', 'false'); });
+      });
+      $('bautizo-campo').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); confirmarBautizo(); } });
       $('btn-cuando').addEventListener('click', abrirCuando);
       $('hoja-fecha').addEventListener('click', abrirCuando);
       $('btn-cuando-listo').addEventListener('click', function () { $('panel-cuando').close(); });
