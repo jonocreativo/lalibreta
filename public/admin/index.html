@@ -18,6 +18,7 @@
   <script defer src="/__/firebase/12.15.0/firebase-auth-compat.js"></script>
   <script defer src="/__/firebase/12.15.0/firebase-firestore-compat.js"></script>
   <script defer src="/__/firebase/init.js"></script>
+  <script defer src="/admin/viaje.js?v=__VERSION__"></script>
 
   <style>
     :root {
@@ -1150,182 +1151,6 @@
     }
 
 
-    // ── Escena: Buenos Aires en trazos, con el cielo de la hora ──
-    var escena = (function () {
-      var c, ctx, w, h, dpr, raf = null, t0 = 0, quieto = false;
-      var edificios = [], ventanas = [], estrellas = [], gotas = [], nubes = [], pajaros = [];
-      var clima = 'despejado', esNoche = true, inclina = 0, inclinaObj = 0;
-
-      function azar(semilla) { var x = semilla; return function () { x = (x * 16807) % 2147483647; return (x - 1) / 2147483646; }; }
-
-      function armar() {
-        var r = azar(1813);
-        var suelo = h * 0.80;
-        edificios = []; ventanas = [];
-        var x = -10;
-        var obeliscoX = w * 0.62, cupulaX = w * 0.22;
-        while (x < w + 10) {
-          var bw = 18 + r() * 42;
-          var bh = h * (0.06 + r() * 0.20);
-          if (x < obeliscoX + 16 && x + bw > obeliscoX - 16) { x = obeliscoX + 18; continue; }
-          edificios.push({ x: x, y: suelo - bh, w: bw, h: bh, techo: r() < 0.25 ? 'antena' : (r() < 0.2 ? 'escalon' : '') });
-          for (var vy = suelo - bh + 8; vy < suelo - 8; vy += 11) {
-            for (var vx = x + 5; vx < x + bw - 6; vx += 8) {
-              if (r() < 0.55) ventanas.push({ x: vx, y: vy, on: r() < 0.18, prox: r() * 8000 });
-            }
-          }
-          x += bw + 2 + r() * 6;
-        }
-        // Cúpula tipo Congreso
-        var cw = Math.min(110, w * 0.26), ch = h * 0.13;
-        edificios.push({ x: cupulaX - cw / 2, y: suelo - ch, w: cw, h: ch, cupula: true });
-        // Obelisco
-        edificios.push({ obelisco: true, x: obeliscoX, base: suelo, alto: h * 0.27 });
-        estrellas = [];
-        for (var i = 0; i < 70; i++) estrellas.push({ x: r() * w, y: r() * h * 0.5, f: r() * 6.28, s: 0.6 + r() * 0.9 });
-        gotas = [];
-        for (var j = 0; j < 90; j++) gotas.push({ x: r() * w, y: r() * h, v: 3 + r() * 3, l: 6 + r() * 8 });
-        nubes = [];
-        for (var k = 0; k < 4; k++) nubes.push({ x: r() * w, y: h * (0.08 + r() * 0.16), s: 0.6 + r() * 0.8, v: 0.05 + r() * 0.08 });
-      }
-
-      function elegirCielo() {
-        var ahora = new Date(), hr = ahora.getHours();
-        esNoche = hr >= 20 || hr < 7;
-        var dia = Math.floor(ahora.getTime() / 86400000);
-        clima = ['despejado', 'nubes', 'lluvia', 'despejado', 'nubes'][dia % 5];
-      }
-
-      function trazo(alpha, ancho) { ctx.strokeStyle = 'rgba(236,234,228,' + alpha + ')'; ctx.lineWidth = ancho || 1.1; }
-
-      function dibujarCiudad(ms) {
-        var suelo = h * 0.80;
-        edificios.forEach(function (e) {
-          if (e.obelisco) {
-            var bx = e.x + inclina * 2, top = e.base - e.alto, bw = 14, tw = 7;
-            trazo(0.75, 1.3);
-            ctx.beginPath();
-            ctx.moveTo(bx - bw / 2, e.base); ctx.lineTo(bx - tw / 2, top + 18);
-            ctx.lineTo(bx, top); ctx.lineTo(bx + tw / 2, top + 18); ctx.lineTo(bx + bw / 2, e.base);
-            ctx.stroke();
-            // la ventanita de arriba
-            trazo(0.5, 1);
-            ctx.strokeRect(bx - 1.5, top + 24, 3, 4);
-            return;
-          }
-          var ex = e.x + inclina * 1;
-          trazo(e.cupula ? 0.6 : 0.42, 1.1);
-          ctx.strokeRect(ex, e.y, e.w, e.h);
-          if (e.cupula) {
-            var cx = ex + e.w / 2, rr = e.w * 0.22;
-            ctx.beginPath(); ctx.moveTo(cx - rr * 1.2, e.y); ctx.lineTo(cx - rr * 1.2, e.y - 10); ctx.lineTo(cx + rr * 1.2, e.y - 10); ctx.lineTo(cx + rr * 1.2, e.y); ctx.stroke();
-            ctx.beginPath(); ctx.arc(cx, e.y - 10, rr, Math.PI, 0); ctx.stroke();
-            ctx.beginPath(); ctx.moveTo(cx, e.y - 10 - rr); ctx.lineTo(cx, e.y - 10 - rr - 12); ctx.stroke();
-            for (var col = ex + 8; col < ex + e.w - 4; col += 9) { ctx.beginPath(); ctx.moveTo(col, e.y + 6); ctx.lineTo(col, e.y + e.h); ctx.stroke(); }
-          } else if (e.techo === 'antena') {
-            ctx.beginPath(); ctx.moveTo(ex + e.w * 0.7, e.y); ctx.lineTo(ex + e.w * 0.7, e.y - 14); ctx.stroke();
-          } else if (e.techo === 'escalon') {
-            ctx.strokeRect(ex + e.w * 0.2, e.y - 8, e.w * 0.6, 8);
-          }
-        });
-        // ventanas: se encienden y apagan despacio
-        ventanas.forEach(function (v) {
-          if (!quieto && ms > v.prox) { v.on = Math.random() < (esNoche ? 0.35 : 0.12); v.prox = ms + 4000 + Math.random() * 12000; }
-          if (v.on) { ctx.fillStyle = 'rgba(236,234,228,' + (esNoche ? 0.55 : 0.28) + ')'; ctx.fillRect(v.x + inclina, v.y, 3, 4); }
-        });
-        trazo(0.5, 1);
-        ctx.beginPath(); ctx.moveTo(0, suelo); ctx.lineTo(w, suelo); ctx.stroke();
-      }
-
-      function dibujarCielo(ms) {
-        if (esNoche) {
-          estrellas.forEach(function (e) {
-            var a = quieto ? 0.5 : 0.25 + 0.35 * (0.5 + 0.5 * Math.sin(ms / 900 * e.s + e.f));
-            ctx.fillStyle = 'rgba(236,234,228,' + a + ')';
-            ctx.fillRect(e.x + inclina * 0.3, e.y, 1.3, 1.3);
-          });
-          // luna creciente
-          var lx = w * 0.82 + inclina * 0.5, ly = h * 0.14, lr = 16;
-          trazo(0.8, 1.2);
-          ctx.beginPath(); ctx.arc(lx, ly, lr, Math.PI * 0.35, Math.PI * 1.65); ctx.stroke();
-          ctx.beginPath(); ctx.arc(lx + 7, ly, lr * 0.82, Math.PI * 1.55, Math.PI * 0.45, true); ctx.stroke();
-        } else if (clima !== 'lluvia') {
-          var sx = w * 0.8 + inclina * 0.5, sy = h * 0.14;
-          trazo(0.7, 1.2);
-          ctx.beginPath(); ctx.arc(sx, sy, 14, 0, Math.PI * 2); ctx.stroke();
-          for (var i = 0; i < 8; i++) {
-            var an = i / 8 * Math.PI * 2 + (quieto ? 0 : ms / 20000);
-            ctx.beginPath(); ctx.moveTo(sx + Math.cos(an) * 20, sy + Math.sin(an) * 20); ctx.lineTo(sx + Math.cos(an) * 27, sy + Math.sin(an) * 27); ctx.stroke();
-          }
-        }
-        if (clima === 'nubes' || clima === 'lluvia') {
-          nubes.forEach(function (n) {
-            if (!quieto) n.x += n.v; if (n.x > w + 80) n.x = -80;
-            var x = n.x + inclina * 0.8, y = n.y, s = n.s * 18;
-            trazo(0.4, 1.1);
-            ctx.beginPath();
-            ctx.moveTo(x - s * 2.2, y);
-            ctx.bezierCurveTo(x - s * 2.6, y - s * 0.9, x - s * 1.4, y - s * 1.3, x - s * 0.9, y - s * 0.8);
-            ctx.bezierCurveTo(x - s * 0.6, y - s * 2, x + s * 1.1, y - s * 2.1, x + s * 1.2, y - s * 0.9);
-            ctx.bezierCurveTo(x + s * 2.3, y - s * 1.2, x + s * 2.8, y - s * 0.1, x + s * 2.2, y);
-            ctx.closePath();
-            ctx.stroke();
-          });
-        }
-        if (clima === 'lluvia' && !quieto) {
-          trazo(0.28, 1);
-          ctx.beginPath();
-          gotas.forEach(function (g) {
-            g.y += g.v; g.x += inclina * 0.06 - 0.6;
-            if (g.y > h * 0.80) { g.y = -10; g.x = Math.random() * (w + 60); }
-            ctx.moveTo(g.x, g.y); ctx.lineTo(g.x - 2 + inclina * 0.1, g.y + g.l);
-          });
-          ctx.stroke();
-        }
-        // de vez en cuando cruzan pájaros
-        if (!quieto && !esNoche && Math.random() < 0.002 && pajaros.length < 3) pajaros.push({ x: -20, y: h * (0.2 + Math.random() * 0.2), v: 0.6 + Math.random() * 0.5, f: Math.random() * 6 });
-        pajaros = pajaros.filter(function (p) { return p.x < w + 30; });
-        pajaros.forEach(function (p) {
-          p.x += p.v; var ala = Math.sin(ms / 160 + p.f) * 3;
-          trazo(0.6, 1.1);
-          ctx.beginPath(); ctx.moveTo(p.x - 6, p.y - ala); ctx.lineTo(p.x, p.y); ctx.lineTo(p.x + 6, p.y - ala); ctx.stroke();
-        });
-      }
-
-      function cuadro(ms) {
-        inclina += (inclinaObj - inclina) * 0.05;
-        ctx.clearRect(0, 0, w, h);
-        dibujarCielo(ms);
-        dibujarCiudad(ms);
-        if (!quieto) raf = requestAnimationFrame(cuadro);
-      }
-
-      function mover(e) {
-        var px = (e.touches ? e.touches[0].clientX : e.clientX) / (w || 1);
-        inclinaObj = (px - 0.5) * 30;
-      }
-
-      return {
-        iniciar: function (canvas) {
-          c = canvas; ctx = c.getContext && c.getContext('2d');
-          if (!ctx) return;
-          dpr = Math.min(window.devicePixelRatio || 1, 2);
-          w = c.clientWidth; h = c.clientHeight;
-          c.width = w * dpr; c.height = h * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-          quieto = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-          elegirCielo(); armar();
-          window.addEventListener('pointermove', mover);
-          window.addEventListener('touchmove', mover, { passive: true });
-          cancelAnimationFrame(raf);
-          cuadro(performance.now());
-        },
-        detener: function () {
-          cancelAnimationFrame(raf); raf = null;
-          window.removeEventListener('pointermove', mover);
-          window.removeEventListener('touchmove', mover);
-        },
-      };
-    })();
 
     function abrirBautizo() {
       var plano = (texto.innerText || texto.textContent || '').trim();
@@ -1347,12 +1172,18 @@
       $('bautizo-listo').textContent = $('btn-principal').textContent;
       $('bautizo').hidden = false;
       document.body.classList.remove('silencio');
-      requestAnimationFrame(function () { escena.iniciar($('ciudad')); });
+      requestAnimationFrame(function () {
+        if (!window.viaje) return;
+        window.viaje.iniciar($('ciudad'), {
+          cargar: function () { return db.collection('ajustes').doc('viaje').get().then(function (d) { return d.exists ? Number(d.data().km || 0) : 0; }); },
+          guardar: function (km, fin) { if (fin) db.collection('ajustes').doc('viaje').set({ km: Math.floor(km), cuando: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true }).catch(function () {}); }
+        });
+      });
     }
 
     function cerrarBautizo() {
       $('bautizo').hidden = true;
-      escena.detener();
+      if (window.viaje) window.viaje.detener();
     }
 
     function confirmarBautizo() {
