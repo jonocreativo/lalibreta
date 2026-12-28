@@ -2,3 +2,4 @@ node_modules/
 .firebase/
 *.log
 tools/preview/salida/
+__pycache__/
